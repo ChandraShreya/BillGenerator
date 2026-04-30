@@ -1,65 +1,141 @@
-import Image from "next/image";
+"use client"
+
+import { useEffect, useState } from "react"
+import { useRouter } from "next/navigation"
+import { calculateTotal } from "@/utils/calculateTotal"
+import InvoiceForm from "@/component/invoiceForm"
+import ItemList from "@/component/itemList"
+import InvoicePreview from "@/component/invoicePreview"
+import { useAppSelector } from "@/redux/hooks"
+import { useAuth } from "@/hooks/useAuth"
+
+import DescriptionOutlinedIcon from '@mui/icons-material/DescriptionOutlined'
+import { Container, Box, Paper, Typography, Divider, Button, AppBar, Toolbar, Snackbar, Alert } from "@mui/material"
 
 export default function Home() {
+  const { user, logout, saveInvoice, isInitializing } = useAuth()
+  const router = useRouter()
+  const invoice = useAppSelector((state) => state.invoice)
+  const items = useAppSelector((state) => state.items.items)
+  const totals = calculateTotal(items)
+  const [toast, setToast] = useState<{ open: boolean; message: string; severity: "success" | "error" }>({
+    open: false,
+    message: "",
+    severity: "success",
+  })
+
+  useEffect(() => {
+    if (!isInitializing && !user) {
+      router.push("/auth/signin")
+    }
+  }, [isInitializing, user, router])
+
+  const handleSaveInvoice = () => {
+    const result = saveInvoice({
+      invoiceNo: invoice.invoiceNo,
+      date: invoice.date,
+      clientName: invoice.clientName,
+      address: invoice.address,
+      items,
+    })
+
+    if (result.success) {
+      setToast({ open: true, message: "Invoice saved successfully!", severity: "success" })
+    } else {
+      setToast({ open: true, message: result.message, severity: "error" })
+    }
+  }
+
+  if (isInitializing || !user) {
+    return null
+  }
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
+    <>
+      <AppBar position="static" sx={{ background: "linear-gradient(135deg, #667eea 0%, #764ba2 100%)" }}>
+        <Toolbar>
+          <Typography variant="h6" component="div" sx={{ flexGrow: 1, fontWeight: 700, fontSize: "1.5rem", display: 'flex', alignItems: 'center', gap: 1 }}>
+            <DescriptionOutlinedIcon fontSize="small" />
+            Invoice Generator
+          </Typography>
+          <Typography variant="body2" sx={{ mr: 3, opacity: 0.9 }}>
+            Welcome, <strong>{user.name}</strong>
+          </Typography>
+          <Button 
+            color="inherit" 
+            onClick={() => router.push("/invoices")}
+            sx={{ "&:hover": { backgroundColor: "rgba(255,255,255,0.2)" } }}
           >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
+            My Invoices
+          </Button>
+          <Button 
+            color="inherit" 
+            onClick={logout}
+            sx={{ "&:hover": { backgroundColor: "rgba(255,255,255,0.2)" } }}
           >
-            Documentation
-          </a>
-        </div>
-      </main>
-    </div>
-  );
+            Logout
+          </Button>
+        </Toolbar>
+      </AppBar>
+
+      <Container maxWidth="lg" sx={{ mt: 5, mb: 5 }}>
+        <Box sx={{ display: 'flex', flexDirection: { xs: 'column', md: 'row' }, gap: 4 }}>
+          <Paper sx={{ 
+            p: 4, 
+            borderRadius: 2, 
+            flex: 1,
+            boxShadow: "0 4px 20px rgba(0,0,0,0.1)",
+            border: "1px solid rgba(0,0,0,0.05)"
+          }}>
+            <InvoiceForm />
+            <Divider sx={{ my: 3 }} />
+            <ItemList />
+            <Box sx={{ mt: 3 }}>
+              <Button
+                variant="contained"
+                size="large"
+                sx={{
+                  background: "linear-gradient(135deg, #667eea 0%, #764ba2 100%)",
+                  fontWeight: 600,
+                  "&:hover": {
+                    background: "linear-gradient(135deg, #5568d3 0%, #65399b 100%)",
+                  }
+                }}
+                onClick={handleSaveInvoice}
+                disabled={!invoice.invoiceNo || items.length === 0}
+                fullWidth
+              >
+                Save Invoice
+              </Button>
+            </Box>
+          </Paper>
+
+          <Paper sx={{ 
+            p: 4, 
+            borderRadius: 2, 
+            flex: 1,
+            boxShadow: "0 4px 20px rgba(0,0,0,0.1)",
+            border: "1px solid rgba(0,0,0,0.05)",
+            background: "#fafafa"
+          }}>
+            <InvoicePreview invoice={invoice} items={items} totals={totals} />
+          </Paper>
+        </Box>
+      </Container>
+      <Snackbar
+        open={toast.open}
+        autoHideDuration={4000}
+        onClose={() => setToast((prev) => ({ ...prev, open: false }))}
+        anchorOrigin={{ vertical: "bottom", horizontal: "center" }}
+      >
+        <Alert
+          onClose={() => setToast((prev) => ({ ...prev, open: false }))}
+          severity={toast.severity}
+          sx={{ width: "100%" }}
+        >
+          {toast.message}
+        </Alert>
+      </Snackbar>
+    </>
+  )
 }
